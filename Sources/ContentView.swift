@@ -304,22 +304,51 @@ struct ContentView: View {
         NavigationView {
             Form {
                 Section(
+                    header: Text("Dán nhanh không cần thoát app"),
+                    footer: Text("Kết hợp cả 2 cách: dùng phím Quả cầu 🌐 để chèn chữ trực tiếp vào Zalo/Facebook, hoặc chạm nút bong bóng AssistiveTouch để mở menu chọn nội dung đè lên trên app đang dùng.")
+                ) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("1. Bật Bàn phím ClipVault (🌐)", systemImage: "keyboard.fill")
+                            .font(.subheadline.bold())
+                        Text("Cài đặt iPhone → Cài đặt chung → Bàn phím → Bàn phím → Thêm bàn phím mới → ClipVault → bật \"Cho phép truy cập đầy đủ\".")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.vertical, 3)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("2. Gắn vào Bong bóng AssistiveTouch", systemImage: "circle.dashed.inset.filled")
+                            .font(.subheadline.bold())
+                        Text("Cài đặt iPhone → Trợ năng → Cảm ứng → AssistiveTouch → Chạm 1 lần (hoặc 2 lần) → kéo xuống mục Phím tắt chọn \"Dán nhanh ClipVault\" hoặc \"Lưu tạm ClipVault\".")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.vertical, 3)
+
+                    Button {
+                        store.openIPhoneSettings()
+                    } label: {
+                        Label("Mở Cài đặt ClipVault trên iPhone", systemImage: "gear")
+                    }
+                }
+
+                Section(
                     header: Text("Tự động lưu bộ nhớ tạm"),
-                    footer: Text("Mẹo hay trên iOS 16/17/18: Mở Cài đặt iPhone → ClipVault → Dán từ ứng dụng khác → chọn \"Cho phép\" để ClipVault tự động lưu nội dung bạn vừa Copy mà không hỏi lại.")
+                    footer: Text("Mẹo hay trên iOS 16/17/18: Trong Cài đặt → ClipVault → Dán từ ứng dụng khác → chọn \"Cho phép\" để tự động lưu không hiện bảng hỏi.")
                 ) {
                     Toggle("Tự động lưu khi mở app", isOn: Binding(
                         get: { store.autoCaptureOnOpen },
                         set: { store.setAutoCapture($0) }
                     ))
-
-                    Button {
-                        store.openIPhoneSettings()
-                    } label: {
-                        Label("Mở Cài đặt quyền Dán của iPhone", systemImage: "gear")
-                    }
                 }
 
                 Section(header: Text("Quản lý dữ liệu")) {
+                    HStack {
+                        Text("Đồng bộ Bàn phím (App Group)")
+                        Spacer()
+                        Text(SharedClipStorage.isUsingSharedAppGroup ? "Đang bật" : "Cục bộ")
+                            .foregroundColor(SharedClipStorage.isUsingSharedAppGroup ? VaultTheme.emerald : .secondary)
+                    }
                     HStack {
                         Text("Tổng số mục đã lưu")
                         Spacer()
