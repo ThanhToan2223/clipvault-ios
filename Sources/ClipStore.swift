@@ -16,30 +16,21 @@ final class ClipStore: ObservableObject {
     private let autoCaptureKey = "clipvault_autocapture_v1"
     private let seededKey = "clipvault_seeded_v1"
 
-    private var documentsURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    }
-
-    private var dataFileURL: URL {
-        documentsURL.appendingPathComponent("clips_v1.json")
-    }
-
-    private var imagesDirURL: URL {
-        documentsURL.appendingPathComponent("ClipImages", isDirectory: true)
-    }
-
     init() {
         let defaults = UserDefaults.standard
         if defaults.object(forKey: autoCaptureKey) != nil {
             autoCaptureOnOpen = defaults.bool(forKey: autoCaptureKey)
         }
-        try? FileManager.default.createDirectory(at: imagesDirURL, withIntermediateDirectories: true)
-        loadItems()
+        reloadFromSharedStorage()
 
         if items.isEmpty && !defaults.bool(forKey: seededKey) {
             seedStarterExamples()
             defaults.set(true, forKey: seededKey)
         }
+    }
+
+    func reloadFromSharedStorage() {
+        items = SharedClipStorage.loadItems()
     }
 
     var filteredItems: [ClipItem] {
@@ -85,6 +76,7 @@ final class ClipStore: ObservableObject {
     }
 
     func checkClipboardIfChanged(force: Bool = false) {
+        reloadFromSharedStorage()
         let pb = UIPasteboard.general
         if !force {
             guard autoCaptureOnOpen else { return }
@@ -181,12 +173,7 @@ final class ClipStore: ObservableObject {
 
         let id = UUID()
         let fileName = "\(id.uuidString).jpg"
-        let fileURL = imagesDirURL.appendingPathComponent(fileName)
-        do {
-            try jpegData.write(to: fileURL)
-        } catch {
-            return
-        }
+        guard SharedClipStorage.saveImageData(jpegData, fileName: fileName) else { return }
 
         let finalTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? "Ảnh (\(Int(image.size.width))×\(Int(image.size.height)))"
@@ -259,7 +246,7 @@ final class ClipStore: ObservableObject {
 
     func deleteItem(_ item: ClipItem) {
         if let fileName = item.imageFileName {
-            try? FileManager.default.removeItem(at: imagesDirURL.appendingPathComponent(fileName))
+            SharedClipStorage.deleteImage(fileName: fileName)
         }
         items.removeAll { $0.id == item.id }
         persistItems()
@@ -270,7 +257,7 @@ final class ClipStore: ObservableObject {
         let unpinned = items.filter { !$0.isPinned }
         for item in unpinned {
             if let fileName = item.imageFileName {
-                try? FileManager.default.removeItem(at: imagesDirURL.appendingPathComponent(fileName))
+                SharedClipStorage.deleteImage(fileName: fileName)
             }
         }
         items.removeAll { !$0.isPinned }
@@ -285,9 +272,7 @@ final class ClipStore: ObservableObject {
     }
 
     func loadImage(for item: ClipItem) -> UIImage? {
-        guard let fileName = item.imageFileName else { return nil }
-        let url = imagesDirURL.appendingPathComponent(fileName)
-        return UIImage(contentsOfFile: url.path)
+        SharedClipStorage.loadImage(for: item)
     }
 
     func openIPhoneSettings() {
@@ -305,18 +290,8 @@ final class ClipStore: ObservableObject {
         }
     }
 
-    private func loadItems() {
-        guard let data = try? Data(contentsOf: dataFileURL),
-              let decoded = try? JSONDecoder().decode([ClipItem].self, from: data) else {
-            return
-        }
-        items = decoded
-    }
-
     private func persistItems() {
-        if let data = try? JSONEncoder().encode(items) {
-            try? data.write(to: dataFileURL, options: [.atomic])
-        }
+        SharedClipStorage.saveItems(items)
     }
 
     private func seedStarterExamples() {
